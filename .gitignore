@@ -1,0 +1,47 @@
+# --- Python Basics ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.env
+.venv
+pip-log.txt
+pip-delete-this-directory.txt
+
+# --- Build & Distribution ---
+build/
+dist/
+*.egg-info/
+.eggs/
+MANIFEST
+
+# --- Project Specific (Temporary Data) ---
+# Ignore the folder where chunks are downloaded
+downloaded_segments/
+temp_segments/
+
+# Ignore the output folder (unless you want to track finalized videos)
+output/
+
+# Ignore logs
+*.log
+failed_chunks.txt
+
+# --- IDE Settings (Optional but recommended) ---
+.idea/
+.vscode/
+*.swp
+
+# --- OS Specific ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --- Configuration ---
+# Even though the code saves config to Home Directory,
+# ignore local JSONs just in case you move it to the project root.
+.streamstitcher.json
+config.json
