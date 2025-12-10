@@ -2,34 +2,62 @@ import re
 import os
 import shutil
 import time
+import threading
 from .config import load_config
 
 
-def format_bytes(size):
-    for unit in ['B', 'KB', 'MB', 'GB']:
-        if size < 1024.0:
-            return f"{size:.2f} {unit}"
-        size /= 1024.0
-    return f"{size:.2f} TB"
+class DownloadStats:
+    def __init__(self):
+        self.start_time = time.time()
+        self.total_bytes = 0
+        self.chunks_downloaded = 0
+        self.errors = 0
+        self.status = "Idle"
+        self.current_index = 0
+        self.lock = threading.Lock()
 
+    def add_success(self, size_in_bytes):
+        with self.lock:
+            self.total_bytes += size_in_bytes
+            self.chunks_downloaded += 1
 
-def format_time(seconds):
-    return time.strftime("%H:%M:%S", time.gmtime(seconds))
+    def add_error(self):
+        with self.lock:
+            self.errors += 1
+
+    def update_status(self, status, index=None):
+        with self.lock:
+            self.status = status
+            if index is not None:
+                self.current_index = index
+
+    def get_formatted_stats(self):
+        with self.lock:
+            elapsed = time.time() - self.start_time
+            time_str = time.strftime("%H:%M:%S", time.gmtime(elapsed))
+
+            # Format bytes
+            size = self.total_bytes
+            for unit in ['B', 'KB', 'MB', 'GB']:
+                if size < 1024.0:
+                    break
+                size /= 1024.0
+            size_str = f"{size:.2f} {unit}"
+
+            return {
+                "phase": self.status,
+                "index": str(self.current_index).zfill(3),
+                "ok": self.chunks_downloaded,
+                "errors": self.errors,
+                "total_size": size_str,
+                "time": time_str
+            }
 
 
 def sanitize_filename(name: str) -> str:
-    """
-    Crucial Fix: Removes illegal characters for Windows/Linux filenames.
-    Specifically removes ':' which caused the file truncation issue.
-    """
-    # 1. Replace common separators with underscores
+    """Removes illegal characters for Windows/Linux filenames."""
     name = name.replace("/", "_").replace("\\", "_")
-
-    # 2. Remove all illegal characters: < > : " / \ | ? *
-    # This ensures "On: 2024" becomes "On 2024"
     clean_name = re.sub(r'[<>:"/\\|?*]', '', name)
-
-    # 3. Strip leading/trailing spaces
     return clean_name.strip()
 
 
@@ -38,27 +66,16 @@ def format_filename(raw_name: str) -> str:
     delimiter = config.get("filename_delimiter", "")
     final_name = raw_name.strip()
 
-    # --- Auto-Formatting Logic ---
     if delimiter and delimiter in raw_name:
         try:
             parts = raw_name.split(delimiter)
-
-            # Assuming format: "Title <delimiter> Date"
             title_part = parts[0].strip()
-            date_part = parts[-1].strip()  # Take the last part as date
-
-            # Format as: Date_Title
-            # We construct the string first, THEN sanitize the whole thing later
+            date_part = parts[-1].strip()
             final_name = f"{date_part}_{title_part}"
         except Exception:
-            pass  # If split fails, we just sanitize the original input below
+            pass
 
-    # --- FINAL SAFETY CHECK ---
-    # This fixes your bug. We sanitize the result regardless of whether
-    # the auto-formatting succeeded or failed.
     final_name = sanitize_filename(final_name)
-
-    # Ensure .ts extension
     if not final_name.lower().endswith(".ts"):
         final_name += ".ts"
 

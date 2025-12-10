@@ -4,13 +4,19 @@ from .core import Stitcher
 from .utils import format_filename
 from .config import load_config, save_config
 
-
 def progress_bar(stats):
-    """Simple console progress bar."""
+    """
+    Renders the exact stats line from the original script.
+    stats is now a dict: {phase, index, ok, errors, total_size, time}
+    """
     sys.stdout.write(
-        f"\r>> Status: {stats['status']} | Downloaded: {stats['downloaded']} | Errors: {stats['errors']}   ")
+        f"\r>> [{stats['phase']}: {stats['index']}] | "
+        f"OK: {stats['ok']} | "
+        f"Err: {stats['errors']} | "
+        f"Total: {stats['total_size']} | "
+        f"Time: {stats['time']}    "
+    )
     sys.stdout.flush()
-
 
 def run_setup():
     """Wizard to configure settings including custom headers."""
@@ -42,24 +48,18 @@ def run_setup():
     print("\nDo you want to modify headers? (yes/no)")
     if input("    > ").lower().startswith('y'):
         while True:
-            print("\nEnter Header Key (e.g., 'Referer' or 'Cookie') or leave empty to stop:")
+            print("\nEnter Header Key (e.g., 'Referer') or leave empty to stop:")
             key = input("    > Key: ").strip()
-            if not key:
-                break
+            if not key: break
 
             val = input(f"    > Value for {key}: ").strip()
             if val:
                 headers[key] = val
                 print(f"      [+] Added/Updated {key}")
-            else:
-                # If value is empty, maybe user wants to delete it?
-                # For simplicity, we skip empty values.
-                print("      [!] Skipped empty value.")
 
         save_config({"custom_headers": headers})
 
     print("\n[*] Setup Complete!")
-
 
 def run_interactive():
     print("--- StreamStitcher Interactive Mode ---")
@@ -77,7 +77,6 @@ def run_interactive():
         print(f"\n\n[SUCCESS] Video saved to: {downloader.output_path}")
     except KeyboardInterrupt:
         print("\n[!] Stopped by user.")
-
 
 def main():
     parser = argparse.ArgumentParser()
